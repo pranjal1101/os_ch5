@@ -1,0 +1,1268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>OS – Memory Management & Virtual Memory</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=JetBrains+Mono:wght@400;600&family=Lora:ital,wght@0,400;0,600;1,400&display=swap" rel="stylesheet"/>
+<style>
+  :root {
+    --bg: #0b0f1a;
+    --surface: #111827;
+    --surface2: #1a2235;
+    --accent1: #38bdf8;
+    --accent2: #fb923c;
+    --accent3: #a78bfa;
+    --accent4: #34d399;
+    --accent5: #f472b6;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --border: rgba(56,189,248,0.15);
+    --glow: rgba(56,189,248,0.08);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Lora', Georgia, serif;
+    font-size: 16px;
+    line-height: 1.8;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: linear-gradient(135deg, #0d1b35 0%, #0b0f1a 60%);
+    border-bottom: 1px solid var(--border);
+    padding: 3rem 2rem 2.5rem;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  header::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 70% 60% at 50% 0%, rgba(56,189,248,0.10) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .subject-tag {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    letter-spacing: 0.18em;
+    text-transform: uppercase;
+    color: var(--accent1);
+    background: rgba(56,189,248,0.10);
+    border: 1px solid rgba(56,189,248,0.25);
+    padding: 0.3rem 1rem;
+    border-radius: 999px;
+    margin-bottom: 1.2rem;
+  }
+  header h1 {
+    font-family: 'Syne', sans-serif;
+    font-size: clamp(1.8rem, 5vw, 3.2rem);
+    font-weight: 800;
+    line-height: 1.15;
+    color: #fff;
+  }
+  header h1 span { color: var(--accent1); }
+  header p {
+    font-family: 'Lora', serif;
+    font-style: italic;
+    color: var(--muted);
+    margin-top: 0.8rem;
+    font-size: 1rem;
+  }
+
+  /* ── NAV ── */
+  nav {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 0.8rem 2rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+    justify-content: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  nav a {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 0.05em;
+    padding: 0.25rem 0.6rem;
+    border-radius: 4px;
+    transition: color 0.2s, background 0.2s;
+  }
+  nav a:hover { color: var(--accent1); background: var(--glow); }
+
+  /* ── LAYOUT ── */
+  main { max-width: 1000px; margin: 0 auto; padding: 2.5rem 1.5rem 5rem; }
+
+  /* ── SECTION CARDS ── */
+  .section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 2.2rem 2.4rem;
+    margin-bottom: 2.5rem;
+    position: relative;
+    overflow: hidden;
+  }
+  .section::before {
+    content: '';
+    position: absolute;
+    top: 0; left: 0;
+    width: 4px; height: 100%;
+    border-radius: 4px 0 0 4px;
+  }
+  .s1::before { background: var(--accent1); }
+  .s2::before { background: var(--accent2); }
+  .s3::before { background: var(--accent3); }
+  .s4::before { background: var(--accent4); }
+  .s5::before { background: var(--accent5); }
+  .s6::before { background: var(--accent1); }
+  .s7::before { background: var(--accent2); }
+  .s8::before { background: var(--accent3); }
+  .s9::before { background: var(--accent4); }
+  .s10::before { background: var(--accent5); }
+  .s11::before { background: var(--accent1); }
+  .s12::before { background: var(--accent2); }
+  .s13::before { background: var(--accent3); }
+  .s14::before { background: var(--accent4); }
+  .s15::before { background: var(--accent5); }
+
+  /* section number badge */
+  .sec-num {
+    display: inline-block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.68rem;
+    letter-spacing: 0.1em;
+    color: var(--accent1);
+    background: rgba(56,189,248,0.10);
+    border: 1px solid rgba(56,189,248,0.2);
+    padding: 0.2rem 0.7rem;
+    border-radius: 999px;
+    margin-bottom: 0.6rem;
+  }
+  .section h2 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.45rem;
+    font-weight: 700;
+    color: #fff;
+    margin-bottom: 1.2rem;
+    line-height: 1.3;
+  }
+  .section h3 {
+    font-family: 'Syne', sans-serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--accent1);
+    margin: 1.6rem 0 0.6rem;
+    padding-bottom: 0.3rem;
+    border-bottom: 1px solid var(--border);
+  }
+  .section p { color: var(--text); margin-bottom: 0.9rem; }
+  .section ul, .section ol {
+    padding-left: 1.4rem;
+    margin-bottom: 0.9rem;
+  }
+  .section li { margin-bottom: 0.5rem; color: var(--text); }
+  strong { color: #fff; font-weight: 600; }
+  em { color: var(--accent4); font-style: italic; }
+
+  /* ── HIGHLIGHT BOX ── */
+  .highlight {
+    background: var(--surface2);
+    border-left: 3px solid var(--accent2);
+    border-radius: 0 8px 8px 0;
+    padding: 0.9rem 1.2rem;
+    margin: 1rem 0;
+    font-size: 0.95rem;
+  }
+  .highlight.blue  { border-color: var(--accent1); }
+  .highlight.green { border-color: var(--accent4); }
+  .highlight.pink  { border-color: var(--accent5); }
+  .highlight.purple{ border-color: var(--accent3); }
+
+  /* ── TABLE ── */
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1.2rem 0;
+    font-size: 0.9rem;
+  }
+  th {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.82rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    background: var(--surface2);
+    color: var(--accent1);
+    padding: 0.7rem 1rem;
+    text-align: left;
+    border-bottom: 2px solid var(--border);
+  }
+  td {
+    padding: 0.65rem 1rem;
+    border-bottom: 1px solid var(--border);
+    color: var(--text);
+    vertical-align: top;
+  }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--glow); }
+
+  /* ── CODE / DIAGRAM ── */
+  .diagram {
+    background: #0a0e1a;
+    border: 1px solid rgba(56,189,248,0.20);
+    border-radius: 8px;
+    padding: 1.2rem 1.4rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.82rem;
+    color: var(--accent4);
+    overflow-x: auto;
+    margin: 1.2rem 0;
+    line-height: 1.7;
+    white-space: pre;
+  }
+
+  /* ── FORMULA ── */
+  .formula {
+    display: inline-block;
+    background: rgba(167,139,250,0.12);
+    border: 1px solid rgba(167,139,250,0.25);
+    border-radius: 6px;
+    padding: 0.25rem 0.8rem;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.88rem;
+    color: var(--accent3);
+    margin: 0.2rem 0;
+  }
+
+  /* ── ALGO STEPS ── */
+  .algo-steps {
+    counter-reset: step;
+    list-style: none;
+    padding-left: 0;
+  }
+  .algo-steps li {
+    counter-increment: step;
+    padding: 0.5rem 0.5rem 0.5rem 2.8rem;
+    position: relative;
+    border-bottom: 1px dashed var(--border);
+  }
+  .algo-steps li::before {
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 0.45rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    border-radius: 50%;
+    background: rgba(56,189,248,0.12);
+    border: 1px solid rgba(56,189,248,0.25);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+    color: var(--accent1);
+    line-height: 1.8rem;
+    text-align: center;
+  }
+  .algo-steps li:last-child { border-bottom: none; }
+
+  /* ── GRID ── */
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin: 1rem 0; }
+  @media(max-width: 640px){ .two-col { grid-template-columns: 1fr; } }
+  .card-mini {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.9rem 1rem;
+  }
+  .card-mini h4 {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.9rem;
+    color: var(--accent2);
+    margin-bottom: 0.4rem;
+  }
+  .card-mini p { font-size: 0.88rem; margin-bottom: 0; }
+
+  /* ── PAGE FRAME DEMO ── */
+  .page-demo {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 1rem 0;
+  }
+  .frame-box {
+    flex: 1;
+    min-width: 80px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 0.6rem 0.5rem;
+    text-align: center;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.75rem;
+  }
+  .frame-box .label { color: var(--muted); font-size: 0.65rem; margin-bottom: 0.3rem; }
+  .frame-box .val { color: var(--accent4); font-size: 1rem; font-weight: 600; }
+  .frame-box.hit { border-color: var(--accent4); background: rgba(52,211,153,0.07); }
+  .frame-box.miss { border-color: var(--accent5); background: rgba(244,114,182,0.07); }
+  .frame-box .badge {
+    display: inline-block;
+    font-size: 0.6rem;
+    padding: 0.1rem 0.4rem;
+    border-radius: 999px;
+    margin-top: 0.3rem;
+  }
+  .badge-hit { background: rgba(52,211,153,0.2); color: var(--accent4); }
+  .badge-miss { background: rgba(244,114,182,0.2); color: var(--accent5); }
+
+  /* scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--surface2); border-radius: 3px; }
+
+  /* section divider */
+  .part-title {
+    font-family: 'Syne', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--accent2);
+    margin: 3rem 0 1.2rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+  .part-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  footer {
+    text-align: center;
+    padding: 2rem;
+    color: var(--muted);
+    font-size: 0.82rem;
+    border-top: 1px solid var(--border);
+    font-family: 'JetBrains Mono', monospace;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="subject-tag">Operating Systems · Parul University</div>
+  <h1>Memory Management &amp;<br/><span>Virtual Memory</span></h1>
+  <p>Complete 10-Mark Topic Notes — Every concept, every subtopic explained in depth</p>
+</header>
+
+<nav>
+  <a href="#s1">Basic Concept</a>
+  <a href="#s2">Logical vs Physical</a>
+  <a href="#s3">Contiguous Alloc</a>
+  <a href="#s4">Fixed Partition</a>
+  <a href="#s5">Variable Partition</a>
+  <a href="#s6">Fragmentation</a>
+  <a href="#s7">Paging</a>
+  <a href="#s8">Page Hardware</a>
+  <a href="#s9">Paging Issues</a>
+  <a href="#s10">Virtual Memory</a>
+  <a href="#s11">Locality &amp; Page Fault</a>
+  <a href="#s12">Demand Paging</a>
+  <a href="#s13">Working Set</a>
+  <a href="#s14">Page Replacement</a>
+  <a href="#s15">LRU &amp; Others</a>
+</nav>
+
+<main>
+
+<!-- ═══════════════════════════════ PART A ═══════════════════════════════ -->
+<div class="part-title">Part A — Memory Management</div>
+
+<!-- 1. Basic Concept -->
+<div class="section s1" id="s1">
+  <div class="sec-num">Topic 01</div>
+  <h2>Basic Concept of Memory Management</h2>
+
+  <p><strong>Memory management</strong> is the functionality of an operating system that handles or manages <strong>primary memory (RAM)</strong>. It keeps track of every memory location — whether it is allocated to a process or free — and governs how memory is allocated and deallocated.</p>
+
+  <h3>Why is Memory Management Needed?</h3>
+  <ul>
+    <li>Multiple processes must coexist in RAM simultaneously (multiprogramming).</li>
+    <li>Each process must be protected from accessing another process's memory.</li>
+    <li>The OS itself must be protected from user processes.</li>
+    <li>Memory must be used efficiently so that as many processes as possible can reside in RAM.</li>
+  </ul>
+
+  <h3>Goals of Memory Management</h3>
+  <ul>
+    <li><strong>Relocation:</strong> A process can be placed anywhere in memory; the programmer should not worry about exact addresses.</li>
+    <li><strong>Protection:</strong> Processes must not access each other's memory without explicit permission.</li>
+    <li><strong>Sharing:</strong> Controlled sharing (e.g., shared libraries) must be allowed.</li>
+    <li><strong>Logical Organization:</strong> Memory should be viewed as a linear array of bytes, independent of physical hardware.</li>
+    <li><strong>Physical Organization:</strong> Efficient movement of information between RAM and secondary storage.</li>
+  </ul>
+
+  <h3>Memory Hierarchy</h3>
+  <div class="diagram">  Registers  ←  Fastest, Smallest, Most expensive
+  Cache (L1/L2/L3)
+  Main Memory (RAM)  ←  Managed by OS
+  Secondary Storage (HDD/SSD)  ←  Slowest, Largest, Cheapest</div>
+
+  <div class="highlight blue">
+    <strong>Key Insight:</strong> The OS manages main memory. Secondary storage is managed by the file system. Virtual memory bridges the gap between the two.
+  </div>
+</div>
+
+
+<!-- 2. Logical vs Physical Address -->
+<div class="section s2" id="s2">
+  <div class="sec-num">Topic 02</div>
+  <h2>Logical and Physical Address Map</h2>
+
+  <h3>Logical Address (Virtual Address)</h3>
+  <p>A <strong>logical address</strong> is the address <em>generated by the CPU</em> during program execution. It is the address the process "thinks" it is using. Programs are written assuming they start at address 0 and span a contiguous range.</p>
+
+  <h3>Physical Address</h3>
+  <p>A <strong>physical address</strong> is the actual address in the physical RAM hardware. The OS and hardware together translate logical addresses to physical addresses at runtime.</p>
+
+  <h3>The Memory Management Unit (MMU)</h3>
+  <p>The <strong>MMU</strong> is a hardware device (part of the CPU or connected to it) that performs the runtime translation from logical to physical address.</p>
+
+  <div class="diagram">  CPU generates  →  Logical Address
+        ↓
+      [ MMU ]  (adds Base/Relocation Register)
+        ↓
+  Physical Memory  →  Physical Address</div>
+
+  <h3>Simple MMU with Relocation Register</h3>
+  <p>In the simplest scheme, every logical address is added to a <strong>base (relocation) register</strong> to produce the physical address:</p>
+  <div class="highlight blue">
+    <span class="formula">Physical Address = Logical Address + Base Register</span>
+  </div>
+
+  <p>A <strong>limit register</strong> holds the size of the process. Before adding the base, the MMU checks that the logical address is less than the limit — if not, a <strong>memory access violation (trap)</strong> is raised, protecting the process's bounds.</p>
+
+  <table>
+    <tr><th>Property</th><th>Logical Address</th><th>Physical Address</th></tr>
+    <tr><td>Generated by</td><td>CPU</td><td>MMU (hardware)</td></tr>
+    <tr><td>Visible to</td><td>Programmer / Process</td><td>Memory hardware</td></tr>
+    <tr><td>Range</td><td>0 to max logical</td><td>0 to RAM size</td></tr>
+    <tr><td>Also called</td><td>Virtual address</td><td>Real address</td></tr>
+  </table>
+
+  <div class="highlight green">
+    <strong>Address Space:</strong> The set of all logical addresses used by a program is its <em>logical address space</em>. The corresponding set of physical addresses is its <em>physical address space</em>.
+  </div>
+</div>
+
+
+<!-- 3. Contiguous Memory Allocation -->
+<div class="section s3" id="s3">
+  <div class="sec-num">Topic 03</div>
+  <h2>Memory Allocation: Contiguous Memory Allocation</h2>
+
+  <p>In <strong>contiguous memory allocation</strong>, each process is allocated a <em>single, continuous block</em> of physical memory. The entire process resides in one chunk from address X to address X+N.</p>
+
+  <div class="diagram">  Physical Memory:
+  ┌───────────────┐ 0
+  │     OS        │
+  ├───────────────┤
+  │   Process 1   │  Base₁, Limit₁
+  ├───────────────┤
+  │   Process 2   │  Base₂, Limit₂
+  ├───────────────┤
+  │   Process 3   │  Base₃, Limit₃
+  ├───────────────┤
+  │     Free      │
+  └───────────────┘ MAX</div>
+
+  <h3>Advantages</h3>
+  <ul>
+    <li>Simple to implement — only a base and limit register are needed.</li>
+    <li>Fast access since the entire process is in one block.</li>
+    <li>Easy to protect: check logical address against limit.</li>
+  </ul>
+
+  <h3>Disadvantages</h3>
+  <ul>
+    <li>Leads to <strong>fragmentation</strong> (both internal and external).</li>
+    <li>A process must fit entirely in RAM — cannot be larger than available contiguous space.</li>
+    <li>Difficult to grow a process dynamically.</li>
+  </ul>
+
+  <p>Contiguous allocation comes in two forms: <strong>Fixed Partition</strong> and <strong>Variable Partition</strong>.</p>
+</div>
+
+
+<!-- 4. Fixed Partition -->
+<div class="section s4" id="s4">
+  <div class="sec-num">Topic 04</div>
+  <h2>Fixed (Static) Partition Allocation</h2>
+
+  <p>In <strong>fixed partition</strong> (also called <em>static partition</em>), the physical memory is divided into a <strong>fixed number of partitions at system boot time</strong>. Each partition has a fixed size and can hold exactly one process.</p>
+
+  <div class="diagram">  Memory (Fixed Partitions — set at boot):
+  ┌────────────────┐
+  │   OS (128 KB)  │
+  ├────────────────┤
+  │ Partition 1    │ 100 KB  ← Process A (80 KB) → 20 KB wasted
+  ├────────────────┤
+  │ Partition 2    │ 200 KB  ← Process B (50 KB) → 150 KB wasted
+  ├────────────────┤
+  │ Partition 3    │ 150 KB  ← Empty (waiting)
+  └────────────────┘</div>
+
+  <h3>How It Works</h3>
+  <ul>
+    <li>Partitions are defined at system generation time and <em>cannot change</em>.</li>
+    <li>Each partition has a dedicated input queue, OR a single global queue is maintained.</li>
+    <li>When a process arrives, it is placed in the smallest partition that can hold it.</li>
+    <li>The OS uses a <strong>partition table</strong> to track which partitions are free or occupied.</li>
+  </ul>
+
+  <h3>Partition Table Example</h3>
+  <table>
+    <tr><th>Partition #</th><th>Size</th><th>Base Address</th><th>Status</th></tr>
+    <tr><td>1</td><td>100 KB</td><td>128 KB</td><td>Busy (Process A)</td></tr>
+    <tr><td>2</td><td>200 KB</td><td>228 KB</td><td>Busy (Process B)</td></tr>
+    <tr><td>3</td><td>150 KB</td><td>428 KB</td><td>Free</td></tr>
+  </table>
+
+  <h3>Advantages</h3>
+  <ul>
+    <li>Simple to implement — partition table is small and static.</li>
+    <li>Degree of multiprogramming is fixed and predictable.</li>
+    <li>No overhead of dynamic allocation algorithms.</li>
+  </ul>
+
+  <h3>Disadvantages</h3>
+  <ul>
+    <li><strong>Internal fragmentation:</strong> If a process is smaller than its partition, the unused space is wasted.</li>
+    <li>The number of concurrent processes is limited by the number of partitions.</li>
+    <li>Large processes may not find a suitable partition even if total free space is sufficient.</li>
+    <li>Partition sizes must be chosen wisely at boot — hard to accommodate varying process sizes.</li>
+  </ul>
+
+  <div class="highlight pink">
+    <strong>Internal Fragmentation</strong> is the memory wasted <em>inside</em> a partition because the process is smaller than the partition assigned to it.
+  </div>
+</div>
+
+
+<!-- 5. Variable Partition -->
+<div class="section s5" id="s5">
+  <div class="sec-num">Topic 05</div>
+  <h2>Variable (Dynamic) Partition Allocation</h2>
+
+  <p>In <strong>variable partition</strong> allocation, partitions are created <em>dynamically</em> as processes arrive. Each process gets exactly as much memory as it needs — no fixed sizes are predefined.</p>
+
+  <div class="diagram">  Initially:             After loading P1 (100KB), P2 (50KB), P3 (80KB):
+  ┌─────────────┐        ┌─────────────┐
+  │  OS (128KB) │        │  OS (128KB) │
+  │             │        ├─────────────┤
+  │  Free:      │   →    │  P1 (100KB) │
+  │  512 KB     │        ├─────────────┤
+  │             │        │  P2 ( 50KB) │
+  │             │        ├─────────────┤
+  │             │        │  P3 ( 80KB) │
+  │             │        ├─────────────┤
+  └─────────────┘        │  Free:282KB │
+                         └─────────────┘</div>
+
+  <h3>Free Space Management (Hole Lists)</h3>
+  <p>The OS maintains a list of <strong>holes</strong> (free memory blocks). When a process needs memory, a hole large enough is selected. When a process finishes, its memory becomes a hole (possibly merged with adjacent holes).</p>
+
+  <h3>Allocation Strategies</h3>
+  <table>
+    <tr><th>Strategy</th><th>Description</th><th>Pros / Cons</th></tr>
+    <tr>
+      <td><strong>First Fit</strong></td>
+      <td>Allocate the <em>first</em> hole that is big enough (scan from start)</td>
+      <td>Fast; may leave large holes at end; small holes at start</td>
+    </tr>
+    <tr>
+      <td><strong>Best Fit</strong></td>
+      <td>Allocate the <em>smallest</em> hole that is big enough</td>
+      <td>Least waste per allocation; leaves many tiny unusable holes</td>
+    </tr>
+    <tr>
+      <td><strong>Worst Fit</strong></td>
+      <td>Allocate the <em>largest</em> available hole</td>
+      <td>Leftover is large enough to be useful; wastes large holes</td>
+    </tr>
+    <tr>
+      <td><strong>Next Fit</strong></td>
+      <td>Like First Fit but starts scanning from last allocation point</td>
+      <td>Spreads holes more uniformly; similar performance to First Fit</td>
+    </tr>
+  </table>
+
+  <h3>Advantages</h3>
+  <ul>
+    <li>No internal fragmentation — process gets exactly what it needs.</li>
+    <li>Flexible — accommodates processes of varying sizes.</li>
+    <li>Memory utilization is better than fixed partitions.</li>
+  </ul>
+
+  <h3>Disadvantages</h3>
+  <ul>
+    <li><strong>External fragmentation</strong> — free holes scattered throughout memory; no single large enough block even if total free space is sufficient.</li>
+    <li>Allocation and deallocation require searching the hole list — overhead increases over time.</li>
+    <li>Compaction may be needed periodically.</li>
+  </ul>
+</div>
+
+
+<!-- 6. Fragmentation & Compaction -->
+<div class="section s6" id="s6">
+  <div class="sec-num">Topic 06</div>
+  <h2>Internal Fragmentation, External Fragmentation &amp; Compaction</h2>
+
+  <div class="two-col">
+    <div class="card-mini">
+      <h4>🔴 Internal Fragmentation</h4>
+      <p>Memory allocated to a process is <em>larger</em> than what the process actually needs. The extra space <em>inside</em> the allocated block is wasted and cannot be used by others.</p>
+      <p><strong>Occurs in:</strong> Fixed partitions, paging (last page)</p>
+      <p><em>Example:</em> Process needs 18 KB but gets a 20 KB partition → 2 KB wasted.</p>
+    </div>
+    <div class="card-mini">
+      <h4>🟠 External Fragmentation</h4>
+      <p>There is enough <em>total</em> free memory to satisfy a request, but it is <em>not contiguous</em> — scattered in small holes. No single free block is large enough.</p>
+      <p><strong>Occurs in:</strong> Variable partitions, segmentation</p>
+      <p><em>Example:</em> Three holes of 10 KB, 20 KB, 15 KB exist but a 40 KB process cannot be loaded.</p>
+    </div>
+  </div>
+
+  <div class="diagram">  External Fragmentation Example:
+  ┌──────┬────────┬──────┬──────────┬──────┐
+  │  OS  │ Hole1  │  P2  │  Hole2   │  P4  │
+  │      │ 10KB   │      │  20KB    │      │
+  └──────┴────────┴──────┴──────────┴──────┘
+  Total free = 30 KB but largest contiguous = 20 KB → cannot load a 25 KB process!</div>
+
+  <h3>Compaction (Defragmentation)</h3>
+  <p><strong>Compaction</strong> is a technique to reduce external fragmentation by <em>shuffling all processes to one end of memory</em>, leaving all free space as one large contiguous block.</p>
+
+  <div class="diagram">  Before Compaction:              After Compaction:
+  ┌──────┐                         ┌──────┐
+  │  OS  │                         │  OS  │
+  ├──────┤                         ├──────┤
+  │  P1  │                         │  P1  │
+  ├──────┤                         ├──────┤
+  │ Hole │  ← 10 KB                │  P2  │
+  ├──────┤                         ├──────┤
+  │  P2  │                         │  P3  │
+  ├──────┤                         ├──────┤
+  │ Hole │  ← 20 KB    →           │      │
+  ├──────┤                         │ Big  │  ← 30 KB free
+  │  P3  │                         │ Hole │
+  ├──────┤                         │      │
+  │ Hole │  ← 5 KB (?)             │      │
+  └──────┘                         └──────┘</div>
+
+  <h3>Conditions for Compaction</h3>
+  <ul>
+    <li>Relocation must be <strong>dynamic</strong> (done at runtime, not load time), because processes must be moved while running.</li>
+    <li>Requires updating base registers of all moved processes.</li>
+  </ul>
+
+  <h3>Disadvantages of Compaction</h3>
+  <ul>
+    <li><strong>Very expensive</strong> — all or most processes must be paused and their memory physically copied.</li>
+    <li>Requires dynamic relocation hardware.</li>
+    <li>Not practical when processes are large or numerous.</li>
+    <li>CPU cycles are wasted on memory copying rather than productive work.</li>
+  </ul>
+
+  <div class="highlight">
+    <strong>50% Rule (Knuth):</strong> Statistical analysis shows that with First Fit, about ⅓ of memory is wasted to external fragmentation for every 2 allocated blocks there is approximately 1 lost hole — i.e., roughly <em>one-third</em> of memory may be unusable.
+  </div>
+</div>
+
+
+<!-- 7. Paging -->
+<div class="section s7" id="s7">
+  <div class="sec-num">Topic 07</div>
+  <h2>Paging: Principle of Operation &amp; Page Allocation</h2>
+
+  <p><strong>Paging</strong> is a memory management scheme that <em>eliminates external fragmentation</em> by breaking both physical memory and logical address space into fixed-size blocks.</p>
+
+  <h3>Core Idea</h3>
+  <ul>
+    <li>Physical memory is divided into fixed-size blocks called <strong>frames</strong>.</li>
+    <li>Logical (virtual) memory is divided into fixed-size blocks of the same size called <strong>pages</strong>.</li>
+    <li>A process's pages can be placed in <em>any available frames</em> — they need not be contiguous in physical memory.</li>
+    <li>The OS maintains a <strong>page table</strong> for each process to map pages to frames.</li>
+  </ul>
+
+  <div class="diagram">  Logical Address Space (Process):        Physical Memory (Frames):
+  ┌──────────┐                             ┌──────────┐ Frame 0
+  │  Page 0  │  ──────────────────────→   │          │
+  ├──────────┤  Page Table                ├──────────┤ Frame 1
+  │  Page 1  │  ──────────────────→       │  Page 1  │
+  ├──────────┤                            ├──────────┤ Frame 2
+  │  Page 2  │  ────────────────────→     │  Page 0  │
+  ├──────────┤                            ├──────────┤ Frame 3
+  │  Page 3  │                            │  Page 3  │
+  └──────────┘                            ├──────────┤ Frame 4
+                                          │  (OS)    │
+                                          ├──────────┤ Frame 5
+                                          │  Page 2  │
+                                          └──────────┘</div>
+
+  <h3>Address Translation in Paging</h3>
+  <p>A logical address is divided into two fields:</p>
+  <ul>
+    <li><strong>Page Number (p):</strong> Index into the page table.</li>
+    <li><strong>Page Offset (d):</strong> The exact byte within the page.</li>
+  </ul>
+
+  <div class="diagram">  Logical Address:  [ Page Number (p) | Page Offset (d) ]
+                          ↓
+                      Page Table
+                          ↓
+  Physical Address: [ Frame Number (f) | Page Offset (d) ]
+
+  If page size = 2ⁿ bytes:
+    → lower n bits = offset
+    → upper bits = page number</div>
+
+  <div class="highlight blue">
+    <span class="formula">Physical Address = Frame Number × Page Size + Offset</span>
+  </div>
+
+  <h3>Page Allocation</h3>
+  <ul>
+    <li>The OS maintains a <strong>free frame list</strong> (a global list of all unused frames).</li>
+    <li>When a process is loaded, the OS picks as many free frames as the process has pages.</li>
+    <li>The frame numbers are recorded in the process's page table.</li>
+    <li>On process termination, all its frames are returned to the free frame list.</li>
+  </ul>
+
+  <h3>Page Table Structure</h3>
+  <table>
+    <tr><th>Page #</th><th>Frame #</th><th>Valid Bit</th><th>Dirty Bit</th><th>Reference Bit</th></tr>
+    <tr><td>0</td><td>5</td><td>1</td><td>0</td><td>1</td></tr>
+    <tr><td>1</td><td>3</td><td>1</td><td>1</td><td>1</td></tr>
+    <tr><td>2</td><td>—</td><td>0</td><td>—</td><td>—</td></tr>
+    <tr><td>3</td><td>8</td><td>1</td><td>0</td><td>0</td></tr>
+  </table>
+</div>
+
+
+<!-- 8. Hardware Support for Paging -->
+<div class="section s8" id="s8">
+  <div class="sec-num">Topic 08</div>
+  <h2>Hardware Support for Paging, Protection &amp; Sharing</h2>
+
+  <h3>Page Table in Memory</h3>
+  <p>Page tables can be large (millions of entries for a 64-bit process). They are stored in <strong>main memory</strong>. The OS keeps a <strong>Page Table Base Register (PTBR)</strong> pointing to the current process's page table.</p>
+
+  <div class="highlight">
+    <strong>Problem:</strong> Every memory access now needs two memory accesses — one to fetch the frame number from the page table, then one for the actual data. This doubles memory access time!
+  </div>
+
+  <h3>Translation Lookaside Buffer (TLB)</h3>
+  <p>To solve the double-access problem, a special high-speed cache called the <strong>TLB (Translation Lookaside Buffer)</strong> is used. It stores recently used page → frame mappings.</p>
+
+  <div class="diagram">  CPU generates logical address (p, d)
+        ↓
+  Search TLB for page p
+      ↙           ↘
+  TLB HIT        TLB MISS
+  (fast!)        (slow)
+     ↓              ↓
+  Get frame f    Go to page table
+     ↓              ↓
+  Physical addr = f*size+d
+                 Store in TLB</div>
+
+  <ul>
+    <li><strong>TLB Hit:</strong> Frame number found in TLB → single memory access for data → fast.</li>
+    <li><strong>TLB Miss:</strong> Must access page table in memory (2 accesses total).</li>
+    <li><strong>Hit Ratio (h):</strong> Fraction of accesses served by TLB. Typical TLB hit ratio ≈ 90–99%.</li>
+  </ul>
+
+  <div class="highlight blue">
+    <span class="formula">Effective Access Time = h × (TLB time + memory time) + (1−h) × (TLB time + 2 × memory time)</span>
+  </div>
+
+  <h3>Protection in Paging</h3>
+  <p>Protection is implemented through bits in each page table entry:</p>
+  <ul>
+    <li><strong>Valid/Invalid bit:</strong> Marks whether a page is legally accessible. If a process tries to access an invalid page, a <em>trap</em> is generated.</li>
+    <li><strong>Read/Write/Execute bits:</strong> Define what operations are permitted on a page (e.g., code pages are read-only).</li>
+    <li><strong>Supervisor/User bit:</strong> Some pages are only accessible in kernel mode.</li>
+  </ul>
+
+  <h3>Sharing in Paging</h3>
+  <p>Paging allows <strong>code sharing</strong> between processes. If two processes run the same program, only one copy of the code (text) pages needs to exist in memory. Both processes' page tables simply point to the same frames for those shared pages.</p>
+
+  <div class="highlight green">
+    <strong>Condition for sharing:</strong> Shared pages must be <em>reentrant (pure) code</em> — the code must not modify itself during execution. Data pages (stack, heap) are not shared.
+  </div>
+</div>
+
+
+<!-- 9. Disadvantages of Paging -->
+<div class="section s9" id="s9">
+  <div class="sec-num">Topic 09</div>
+  <h2>Disadvantages of Paging</h2>
+
+  <ul>
+    <li>
+      <strong>Internal Fragmentation:</strong> The last page of a process is rarely exactly full. On average, half a page (page size / 2) is wasted per process.
+      <div class="highlight">If page size = 4 KB and process = 17 KB → needs 5 pages (20 KB allocated) → 3 KB wasted inside the 5th page.</div>
+    </li>
+    <li>
+      <strong>Page Table Overhead:</strong> Each process needs its own page table. For a 32-bit address space with 4 KB pages, the page table has 2²⁰ ≈ 1 million entries! Storing these tables consumes significant memory.
+    </li>
+    <li>
+      <strong>Double Memory Access:</strong> Without TLB, every memory reference requires two accesses — one for the page table, one for the actual data. This halves effective memory bandwidth.
+    </li>
+    <li>
+      <strong>No sense of structure:</strong> Paging treats memory as a flat, uniform space. It does not understand the logical structure of programs (code, data, stack). This makes protection and sharing less intuitive compared to segmentation.
+    </li>
+    <li>
+      <strong>Thrashing (in virtual memory):</strong> If too many pages are swapped in/out rapidly, the system spends more time handling page faults than doing useful work.
+    </li>
+    <li>
+      <strong>Large Page Tables for 64-bit systems:</strong> A naive single-level page table for a 64-bit address space would be astronomically large (billions of entries). Multi-level or inverted page tables are required, adding complexity.
+    </li>
+  </ul>
+
+  <div class="highlight pink">
+    <strong>Summary:</strong> Despite disadvantages, paging is widely used because it completely eliminates external fragmentation and simplifies memory allocation. The disadvantages are mitigated by TLBs, multi-level page tables, and inverted page tables.
+  </div>
+</div>
+
+
+<!-- ═══════════════════════════════ PART B ═══════════════════════════════ -->
+<div class="part-title">Part B — Virtual Memory</div>
+
+<!-- 10. Virtual Memory Basics -->
+<div class="section s10" id="s10">
+  <div class="sec-num">Topic 10</div>
+  <h2>Basics of Virtual Memory — Hardware &amp; Control Structures</h2>
+
+  <h3>What is Virtual Memory?</h3>
+  <p><strong>Virtual memory</strong> is a memory management technique that allows processes to execute even when they are <em>not completely loaded into physical RAM</em>. It gives the illusion that each process has a very large, private memory space (the full logical address space), independent of actual physical memory size.</p>
+
+  <ul>
+    <li>Physical RAM may be only 8 GB, but a process can have a virtual address space of 256 TB (on a 64-bit system).</li>
+    <li>Only the <em>portions of a process currently needed</em> are kept in RAM. The rest is kept on secondary storage (swap space).</li>
+  </ul>
+
+  <h3>Benefits of Virtual Memory</h3>
+  <ul>
+    <li>Programs can be larger than physical RAM.</li>
+    <li>More processes can fit in memory simultaneously (higher multiprogramming degree).</li>
+    <li>Less I/O is needed to load/swap processes.</li>
+    <li>Each process has its own virtual address space → strong isolation and protection.</li>
+  </ul>
+
+  <h3>Hardware Support Required</h3>
+  <ul>
+    <li><strong>MMU (Memory Management Unit):</strong> Translates virtual to physical addresses; detects when a page is not in RAM and triggers a page fault.</li>
+    <li><strong>TLB:</strong> Speeds up address translation.</li>
+    <li><strong>Page Table with extra bits:</strong> Valid/invalid bit tells MMU if a page is in RAM or on disk.</li>
+    <li><strong>Disk/Swap Space:</strong> Secondary storage to hold pages not currently in RAM.</li>
+  </ul>
+
+  <h3>Control Structures</h3>
+  <table>
+    <tr><th>Structure</th><th>Purpose</th></tr>
+    <tr><td>Page Table</td><td>Maps virtual page → physical frame. Contains valid bit, dirty bit, reference bit.</td></tr>
+    <tr><td>Frame Table</td><td>Global table tracking which frames are free, and which process/page occupies each frame.</td></tr>
+    <tr><td>Swap Space</td><td>Reserved area on disk where pages not in RAM are stored.</td></tr>
+    <tr><td>TLB</td><td>Fast cache of recent virtual→physical translations.</td></tr>
+  </table>
+
+  <div class="diagram">  Virtual Address Space (Process)     Physical RAM          Disk (Swap)
+  ┌──────────────────┐              ┌──────────┐        ┌──────────────┐
+  │  Page 0 (valid)  │ ──────────→  │ Frame 3  │        │              │
+  │  Page 1 (valid)  │ ──────────→  │ Frame 7  │        │              │
+  │  Page 2 (invalid)│ ─────────────────────────────→   │  Page 2 here │
+  │  Page 3 (valid)  │ ──────────→  │ Frame 1  │        │              │
+  │  Page 4 (invalid)│ ─────────────────────────────→   │  Page 4 here │
+  └──────────────────┘              └──────────┘        └──────────────┘</div>
+</div>
+
+
+<!-- 11. Locality, Page Fault, Dirty Bit -->
+<div class="section s11" id="s11">
+  <div class="sec-num">Topic 11</div>
+  <h2>Locality of Reference, Page Fault &amp; Dirty Bit</h2>
+
+  <h3>Locality of Reference</h3>
+  <p>Programs tend to access memory in a <strong>non-random, clustered</strong> pattern. This is the <em>principle of locality</em>, and it is the reason virtual memory works well in practice.</p>
+
+  <div class="two-col">
+    <div class="card-mini">
+      <h4>⏱ Temporal Locality</h4>
+      <p>If a memory location is accessed now, it is likely to be accessed again soon. <em>Example:</em> Loop variables are accessed repeatedly.</p>
+    </div>
+    <div class="card-mini">
+      <h4>📍 Spatial Locality</h4>
+      <p>If a memory location is accessed, nearby locations are likely to be accessed soon. <em>Example:</em> Array elements are accessed sequentially.</p>
+    </div>
+  </div>
+
+  <div class="highlight green">
+    <strong>Why it matters:</strong> Because of locality, keeping only recently used pages in RAM (the "working set") is sufficient for good performance. The OS does not need to keep the entire process in memory.
+  </div>
+
+  <h3>Page Fault</h3>
+  <p>A <strong>page fault</strong> occurs when the CPU accesses a virtual page that is currently <em>not in physical memory</em> (the valid bit in the page table entry is 0 — the page is on disk).</p>
+
+  <h3>Page Fault Handling Steps</h3>
+  <ol class="algo-steps">
+    <li>CPU accesses a virtual address. MMU checks the page table and finds the valid bit = 0 (page not in RAM).</li>
+    <li>MMU raises a <strong>page fault interrupt (trap)</strong> and transfers control to the OS page fault handler.</li>
+    <li>OS verifies the access is legal (address is within the process's virtual address space). If not → terminate process.</li>
+    <li>OS finds a <strong>free frame</strong> in physical memory. If none is available, a victim page must be selected and replaced (page replacement).</li>
+    <li>OS issues a disk I/O operation to read the required page from swap space into the chosen frame.</li>
+    <li>When I/O completes, OS updates the page table: sets valid bit = 1, records the frame number.</li>
+    <li>TLB is updated (or flushed).</li>
+    <li>The instruction that caused the fault is <strong>restarted</strong>. This time it succeeds.</li>
+  </ol>
+
+  <h3>Dirty Page / Dirty Bit</h3>
+  <p>The <strong>dirty bit</strong> (also called the <em>modified bit</em>) in a page table entry is set to 1 whenever the process <em>writes</em> to that page.</p>
+
+  <ul>
+    <li>When a page must be evicted (replaced), the OS checks its dirty bit:
+      <ul>
+        <li><strong>Dirty bit = 0 (clean):</strong> The page in RAM is identical to the copy on disk. The frame can simply be overwritten — <em>no disk write needed</em>.</li>
+        <li><strong>Dirty bit = 1 (dirty):</strong> The page has been modified. It must be <em>written back to disk</em> before the frame is reused, or data will be lost.</li>
+      </ul>
+    </li>
+    <li>Writing a dirty page back to disk is called a <strong>page-out</strong> or <strong>write-back</strong>.</li>
+  </ul>
+
+  <div class="highlight blue">
+    <strong>Performance Implication:</strong> Evicting a dirty page requires one extra disk write (on top of any read for the incoming page), roughly doubling the I/O cost of that page replacement. Good page replacement algorithms prefer evicting clean pages.
+  </div>
+</div>
+
+
+<!-- 12. Demand Paging -->
+<div class="section s12" id="s12">
+  <div class="sec-num">Topic 12</div>
+  <h2>Demand Paging</h2>
+
+  <p><strong>Demand paging</strong> is the most common implementation of virtual memory. The key idea is: <em>"Never bring a page into memory until it is actually needed (demanded by the process)."</em></p>
+
+  <h3>How Demand Paging Works</h3>
+  <ul>
+    <li>When a process is first started (or swapped in), <strong>no pages are loaded</strong> into RAM. All page table entries have valid bit = 0.</li>
+    <li>As the process executes and accesses pages, page faults occur.</li>
+    <li>Each page fault causes the OS to load that specific page from disk into a free frame.</li>
+    <li>Over time, the "hot" pages (frequently used) build up in RAM — the process settles into its <em>working set</em>.</li>
+  </ul>
+
+  <div class="diagram">  Start Process:
+  All pages → invalid (on disk)
+        ↓
+  Execute Instruction → Access Page X
+        ↓
+  Page Fault! → Load Page X from disk → Update page table
+        ↓
+  Continue execution → Access Page Y
+        ↓
+  Page Fault! → Load Page Y → Update page table
+        ↓
+  ... (few more faults) ...
+        ↓
+  Working Set in RAM: process runs smoothly
+        ↓
+  Only occasional page faults thereafter</div>
+
+  <h3>Performance of Demand Paging</h3>
+  <p>Let <em>p</em> = page fault rate (0 ≤ p ≤ 1). Then:</p>
+  <div class="highlight blue">
+    <span class="formula">Effective Access Time (EAT) = (1−p) × memory_access_time + p × page_fault_service_time</span>
+  </div>
+  <p>Since disk access is ~100,000× slower than memory access, even a small page fault rate dramatically increases EAT. For example:</p>
+  <ul>
+    <li>Memory access = 200 ns</li>
+    <li>Page fault service = 8 ms = 8,000,000 ns</li>
+    <li>For EAT &lt; 220 ns (10% slowdown): p must be &lt; 1 in 400,000!</li>
+  </ul>
+
+  <h3>Advantages of Demand Paging</h3>
+  <ul>
+    <li>Programs can start faster (no need to load everything upfront).</li>
+    <li>More processes fit in RAM simultaneously.</li>
+    <li>Unused parts of programs (error handlers, rare features) are never loaded.</li>
+  </ul>
+
+  <h3>Disadvantages</h3>
+  <ul>
+    <li>Initial execution is slow due to many page faults (<em>cold start effect</em>).</li>
+    <li>Disk I/O for page faults is very expensive.</li>
+    <li>Risk of <strong>thrashing</strong> if too many processes compete for too few frames.</li>
+  </ul>
+</div>
+
+
+<!-- 13. Working Set -->
+<div class="section s13" id="s13">
+  <div class="sec-num">Topic 13</div>
+  <h2>Working Set Model</h2>
+
+  <p>The <strong>Working Set</strong> is the set of pages a process has actively used in the recent past — specifically, within the last Δ (delta) memory references.</p>
+
+  <div class="highlight blue">
+    <span class="formula">WS(t, Δ) = Set of pages referenced in the time interval (t−Δ, t)</span>
+  </div>
+
+  <ul>
+    <li><strong>Δ</strong> is the <em>working set window</em> — a fixed number of recent page references.</li>
+    <li>If Δ is too small → the working set doesn't capture all active pages → too many page faults.</li>
+    <li>If Δ is too large → the working set captures too many pages → wastes RAM.</li>
+    <li>If Δ = ∞ → working set = all pages ever referenced.</li>
+  </ul>
+
+  <h3>Working Set and Thrashing</h3>
+  <p><strong>Thrashing</strong> occurs when the combined working sets of all active processes exceed total RAM. The OS is constantly swapping pages in and out, leaving almost no time for actual computation.</p>
+
+  <div class="diagram">  Total working set demand vs. available frames:
+
+  If ∑|WS(tᵢ)| > Available Frames → THRASHING
+  If ∑|WS(tᵢ)| ≤ Available Frames → Normal operation
+
+  Prevention:
+  → Reduce multiprogramming degree (swap out some processes entirely)
+  → Allocate each process enough frames to hold its working set</div>
+
+  <h3>Working Set Policy</h3>
+  <ul>
+    <li>The OS tracks each process's working set size.</li>
+    <li>Frames are allocated to a process based on its working set size.</li>
+    <li>A process is <strong>suspended</strong> (swapped out entirely) if the system cannot provide enough frames for all working sets.</li>
+    <li>When suspended, its frames are freed for other processes — this breaks the thrashing cycle.</li>
+  </ul>
+
+  <div class="highlight green">
+    <strong>Key Insight:</strong> The working set model is inspired by the locality principle. During any execution phase, a process only actively uses a small subset of its pages. Ensuring this subset stays in RAM prevents excessive paging.
+  </div>
+</div>
+
+
+<!-- 14. Page Replacement Algorithms -->
+<div class="section s14" id="s14">
+  <div class="sec-num">Topic 14</div>
+  <h2>Page Replacement Algorithms: Optimal, FIFO &amp; Second Chance</h2>
+
+  <p>When a page fault occurs and there are no free frames, the OS must <strong>replace</strong> an existing page. Page replacement algorithms decide which page to evict. The goal is to minimize page faults.</p>
+
+  <p>We evaluate algorithms using a <strong>reference string</strong> (sequence of page accesses) and a fixed number of frames.</p>
+
+  <div class="highlight">
+    <strong>Example Reference String:</strong> 7, 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, 1, 2, 0, 1, 7, 0, 1 (3 frames)
+  </div>
+
+  <h3>1. Optimal Page Replacement (OPT / MIN)</h3>
+  <p>Replace the page that <strong>will not be used for the longest time in the future</strong>. This gives the minimum possible page fault rate — it is the <em>theoretical best</em>.</p>
+
+  <div class="diagram">  Reference String: 7 0 1 2 0 3 0 4 2 3 | (3 frames)
+
+  Step  Page  Frames      Fault?
+  ──────────────────────────────
+  1     7     [7 - -]     MISS
+  2     0     [7 0 -]     MISS
+  3     1     [7 0 1]     MISS
+  4     2     [2 0 1] ← evict 7 (used furthest in future)  MISS
+  5     0     [2 0 1]     HIT
+  6     3     [2 0 3] ← evict 1  MISS
+  7     0     [2 0 3]     HIT
+  8     4     [4 0 3] ← evict 2  MISS
+  9     2     [4 2 3] ← evict 0? no, 2 needed →[4 2 3]  MISS
+  ...
+
+  Total page faults with OPT = 9 (minimum achievable)</div>
+
+  <ul>
+    <li><strong>Advantage:</strong> Gives the lowest page fault rate — used as benchmark.</li>
+    <li><strong>Disadvantage:</strong> <em>Cannot be implemented</em> in practice because the OS cannot know future page references. Used only for comparison/analysis.</li>
+  </ul>
+
+  <h3>2. FIFO (First In, First Out)</h3>
+  <p>Replace the page that has been in memory the <strong>longest</strong> — the "oldest" page. Implemented using a simple queue.</p>
+
+  <div class="diagram">  Reference String: 7 0 1 2 0 3 0 4 2 3 | (3 frames)
+
+  Step  Page  Frames (queue: oldest→newest)    Fault?
+  ──────────────────────────────────────────────────
+  1     7     [7]           MISS
+  2     0     [7 0]         MISS
+  3     1     [7 0 1]       MISS
+  4     2     [0 1 2] ←evict 7 (oldest)        MISS
+  5     0     [0 1 2]       HIT
+  6     3     [1 2 3] ←evict 0 (oldest)        MISS
+  7     0     [2 3 0] ←evict 1 (oldest)        MISS
+  8     4     [3 0 4] ←evict 2 (oldest)        MISS
+  9     2     [0 4 2] ←evict 3 (oldest)        MISS
+  10    3     [4 2 3] ←evict 0 (oldest)        MISS</div>
+
+  <ul>
+    <li><strong>Advantage:</strong> Simple to implement — just a FIFO queue. Low overhead.</li>
+    <li><strong>Disadvantage:</strong> Can replace heavily-used pages that happen to be old. Suffers from <strong>Bélády's Anomaly</strong>.</li>
+  </ul>
+
+  <div class="highlight pink">
+    <strong>Bélády's Anomaly:</strong> With FIFO, increasing the number of frames can sometimes <em>increase</em> the number of page faults! This counter-intuitive behavior does NOT occur with OPT or LRU.
+  </div>
+
+  <h3>3. Second Chance (Clock) Algorithm</h3>
+  <p>An improvement over FIFO that uses the <strong>reference bit</strong>. When a page is accessed, its reference bit is set to 1. The algorithm gives pages a "second chance" before evicting them.</p>
+
+  <h3>How Second Chance Works</h3>
+  <ol class="algo-steps">
+    <li>Pages are arranged in a circular queue (like a clock), with a pointer (clock hand).</li>
+    <li>When a page fault occurs and replacement is needed, inspect the page at the clock hand.</li>
+    <li>If its <strong>reference bit = 0</strong> → evict this page (it has had no recent use).</li>
+    <li>If its <strong>reference bit = 1</strong> → give it a second chance: set reference bit = 0, advance the clock hand, and repeat from step 2.</li>
+    <li>In the worst case, the clock hand makes a full loop, clearing all reference bits, and then evicts the first page encountered (degenerating to FIFO).</li>
+  </ol>
+
+  <div class="diagram">  Clock (Second Chance) State:
+
+  Circular queue: [P1(R=1)] → [P2(R=0)] → [P3(R=1)] → [P4(R=0)]
+                                ↑ clock hand
+
+  Page fault occurs → check P2 (hand) → R=0 → EVICT P2
+  If P2 had R=1: clear to R=0, advance hand → check P3 → R=1 → clear → check P4 → R=0 → EVICT P4</div>
+
+  <ul>
+    <li><strong>Advantage:</strong> Better than FIFO — avoids evicting recently used pages. Easy to implement in hardware (reference bit set automatically on access).</li>
+    <li><strong>Disadvantage:</strong> Not as optimal as LRU. When all reference bits are 1, it degenerates to FIFO.</li>
+  </ul>
+</div>
+
+
+<!-- 15. NRU and LRU -->
+<div class="section s15" id="s15">
+  <div class="sec-num">Topic 15</div>
+  <h2>Not Recently Used (NRU) &amp; Least Recently Used (LRU)</h2>
+
+  <h3>Not Recently Used (NRU)</h3>
+  <p>NRU uses two hardware bits per page: the <strong>Reference bit (R)</strong> and <strong>Dirty/Modified bit (M)</strong>, both maintained by hardware. Together they classify each page into one of four classes:</p>
+
+  <table>
+    <tr><th>Class</th><th>R bit</th><th>M bit</th><th>Meaning</th><th>Priority to evict</th></tr>
+    <tr><td>0</td><td>0</td><td>0</td><td>Not recently referenced, not modified (clean)</td><td>Highest (best to evict)</td></tr>
+    <tr><td>1</td><td>0</td><td>1</td><td>Not recently referenced, but modified (dirty)</td><td>Second</td></tr>
+    <tr><td>2</td><td>1</td><td>0</td><td>Recently referenced, not modified</td><td>Third</td></tr>
+    <tr><td>3</td><td>1</td><td>1</td><td>Recently referenced and modified</td><td>Lowest (worst to evict)</td></tr>
+  </table>
+
+  <h3>NRU Algorithm</h3>
+  <ol class="algo-steps">
+    <li>Periodically (every clock interrupt), the R bit of all pages is cleared to 0. This way R=1 means "referenced since last clock tick."</li>
+    <li>On a page fault, categorize all pages into classes 0–3.</li>
+    <li>Evict a page from the lowest non-empty class (class 0 preferred, then 1, etc.).</li>
+    <li>Within a class, selection is random.</li>
+  </ol>
+
+  <div class="highlight purple">
+    <strong>Insight:</strong> Class 1 (dirty, not recent) is preferred over Class 2 (clean, recent) because: a recently used clean page is more likely to be needed soon; a dirty page that hasn't been referenced recently is less likely to be needed.
+  </div>
+
+  <ul>
+    <li><strong>Advantage:</strong> Simple to implement, low overhead. Good approximation of LRU in practice.</li>
+    <li><strong>Disadvantage:</strong> Coarse — many pages in the same class; random eviction within a class is not optimal.</li>
+  </ul>
+
+  <h3>Least Recently Used (LRU)</h3>
+  <p>LRU replaces the page that has <strong>not been used for the longest time in the past</strong>. Based on the principle of temporal locality — if a page hasn't been used for a long time, it likely won't be needed soon.</p>
+
+  <div class="highlight blue">
+    <strong>Key Property:</strong> LRU does NOT suffer from Bélády's Anomaly. It is the best <em>practical</em> approximation of OPT (since past access patterns approximate future behavior).
+  </div>
+
+  <h3>LRU Example</h3>
+  <div class="diagram">  Reference String: 7 0 1 2 0 3 0 4 2 3 | (3 frames)
+  LRU tracks which page was used longest ago
+
+  Step  Page  Frames (LRU order: MRU→LRU)      Fault?
+  ────────────────────────────────────────────────────
+  1     7     [7]                               MISS
+  2     0     [0, 7]                            MISS
+  3     1     [1, 0, 7]                         MISS
+  4     2     [2, 1, 0] ← evict 7 (LRU)        MISS
+  5     0     [0, 2, 1]  (0 moved to MRU)      HIT
+  6     3     [3, 0, 2] ← evict 1 (LRU)        MISS
+  7     0     [0, 3, 2]  (0 moved to MRU)      HIT
+  8     4     [4, 0, 3] ← evict 2 (LRU)        MISS
+  9     2     [2, 4, 0] ← evict 3 (LRU)        MISS
+  10    3     [3, 2, 4] ← evict 0 (LRU)        MISS
+
+  Total page faults = 8 (better than FIFO's 9+)</div>
+
+  <h3>LRU Implementations</h3>
+
+  <div class="two-col">
+    <div class="card-mini">
+      <h4>Counter Method</h4>
+      <p>Each page has a <em>time-of-use counter</em>. The CPU time counter is copied to the page's counter on every access. Evict the page with the smallest counter (oldest use). Problem: requires searching all frames on fault.</p>
+    </div>
+    <div class="card-mini">
+      <h4>Stack Method</h4>
+      <p>Maintain a doubly-linked stack of page numbers. When a page is accessed, move it to the top. The bottom page is always the LRU. No searching needed. But updating the stack on every access is expensive.</p>
+    </div>
+  </div>
+
+  <div class="diagram">  Stack LRU Example (3 frames):
+  Access 0: stack [0]
+  Access 1: stack [1, 0]
+  Access 2: stack [2, 1, 0]
+  Access 0: stack [0, 2, 1]  ← 0 moves to top
+  Access 3: stack [3, 0, 2]  ← evict 1 (bottom)
+  Access 0: stack [0, 3, 2]  ← 0 moves to top</div>
+
+  <h3>LRU Approximations (Hardware)</h3>
+  <p>True LRU requires significant hardware support (updating timestamps or moving stack nodes on every reference). Most real systems use <em>approximations</em>:</p>
+  <ul>
+    <li><strong>Aging Algorithm:</strong> Each page has an N-bit aging register. On every clock tick: shift register right by 1, then put the R bit into the leftmost bit, and clear R. The page with the lowest aging register value is LRU.</li>
+    <li><strong>Second Chance / Clock:</strong> As described earlier — a common LRU approximation.</li>
+    <li><strong>NFU (Not Frequently Used):</strong> Count total references using the aging register — evict least frequently used page.</li>
+  </ul>
+
+  <h3>Comparison of All Page Replacement Algorithms</h3>
+  <table>
+    <tr><th>Algorithm</th><th>Basis</th><th>Fault Rate</th><th>Implementation</th><th>Bélády?</th></tr>
+    <tr><td><strong>OPT</strong></td><td>Future references</td><td>Minimum possible</td><td>Impossible in practice</td><td>No</td></tr>
+    <tr><td><strong>FIFO</strong></td><td>Age in memory</td><td>Poor</td><td>Very simple (queue)</td><td>Yes ⚠</td></tr>
+    <tr><td><strong>Second Chance</strong></td><td>Age + reference bit</td><td>Moderate-good</td><td>Simple (circular queue)</td><td>No</td></tr>
+    <tr><td><strong>NRU</strong></td><td>R + M bits</td><td>Good</td><td>Easy with hardware bits</td><td>No</td></tr>
+    <tr><td><strong>LRU</strong></td><td>Past recency</td><td>Near-optimal</td><td>Complex (stack/counter)</td><td>No</td></tr>
+  </table>
+
+  <div class="highlight green">
+    <strong>In practice:</strong> Most operating systems use a variant of the Clock (Second Chance) or NRU algorithm — they approximate LRU closely enough with much lower overhead. True LRU is rarely implemented due to cost.
+  </div>
+</div>
+
+</main>
+
+<footer>
+  OS Memory Management &amp; Virtual Memory · Complete Notes · Parul University · All topics covered
+</footer>
+
+</body>
+</html>
